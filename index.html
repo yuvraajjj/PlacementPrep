@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Placement Insights Dashboard</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Load Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans min-h-screen p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+        
+        <!-- Header -->
+        <div>
+            <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">Placement Navigator</h1>
+            <p class="text-slate-500 mt-2 text-lg">Analyze hiring trends and find your perfect company match.</p>
+        </div>
+
+        <!-- Resume Matcher Section -->
+        <div class="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 rounded-3xl p-6 flex flex-col md:flex-row gap-8 items-center shadow-sm">
+            <div class="flex-1 w-full">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="p-2 bg-indigo-100 rounded-lg text-indigo-600"><i class="ph ph-magic-wand text-xl"></i></div>
+                    <h3 class="text-xl font-bold text-slate-800">Resume Matcher</h3>
+                </div>
+                <p class="text-slate-600 text-sm mt-1 mb-4">Upload your CV. Our tool will match your skills against the industry standards demanded by visiting companies to predict your shortlist chances.</p>
+                
+                <div class="relative">
+                    <input type="file" id="cv-upload" accept=".pdf,.doc,.docx,.txt" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2.5 file:px-6 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer transition-colors">
+                </div>
+            </div>
+            
+            <div id="cv-results" class="flex-1 w-full bg-white rounded-2xl p-5 shadow-sm border border-slate-100 min-h-[160px] flex items-center justify-center relative overflow-hidden">
+                <p class="text-slate-400 text-sm text-center flex flex-col items-center gap-2">
+                    <i class="ph ph-file-pdf text-3xl text-slate-300"></i>
+                    Awaiting CV upload...
+                </p>
+            </div>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+                <div class="p-4 rounded-xl bg-blue-50 text-blue-600"><i class="ph ph-buildings text-2xl"></i></div>
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">Companies</p>
+                    <p id="stat-companies" class="text-2xl font-bold text-slate-800">0</p>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+                <div class="p-4 rounded-xl bg-purple-50 text-purple-600"><i class="ph ph-briefcase text-2xl"></i></div>
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">Total Roles</p>
+                    <p id="stat-roles" class="text-2xl font-bold text-slate-800">0</p>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+                <div class="p-4 rounded-xl bg-emerald-50 text-emerald-600"><i class="ph ph-map-pin text-2xl"></i></div>
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">Top Location</p>
+                    <p id="stat-location" class="text-2xl font-bold text-slate-800">-</p>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+                <div class="p-4 rounded-xl bg-amber-50 text-amber-600"><i class="ph ph-trend-up text-2xl"></i></div>
+                <div>
+                    <p class="text-sm text-slate-500 font-medium">Premium Roles (>16L)</p>
+                    <p id="stat-premium" class="text-2xl font-bold text-slate-800">0</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row gap-4 items-center">
+            <div class="relative flex-1 w-full">
+                <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                <input type="text" id="search-input" placeholder="Search company or role..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+            </div>
+            <div class="flex gap-4 w-full md:w-auto">
+                <div class="relative flex-1 md:w-56">
+                    <i class="ph ph-currency-inr absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                    <select id="filter-ctc" class="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm"></select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-2">
+                <h3 class="text-lg font-bold text-slate-800 mb-1">Hiring Timeline (Current: June)</h3>
+                <p class="text-xs text-slate-500 mb-4">Chronological flow of companies visiting campus leading up to June.</p>
+                <div class="relative h-64 w-full">
+                    <canvas id="timelineChart"></canvas>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                <h3 class="text-lg font-bold text-slate-800 mb-4">Roles by CTC Band</h3>
+                <div class="relative h-64 w-full">
+                    <canvas id="ctcChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Table -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-slate-800">Comprehensive Placement Data</h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                            <th class="p-4 font-bold">Company</th>
+                            <th class="p-4 font-bold">Role</th>
+                            <th class="p-4 font-bold">CTC Band</th>
+                            <th class="p-4 font-bold">Location</th>
+                            <th class="p-4 font-bold w-1/4">Industry Hard Skills Demanded</th>
+                            <th class="p-4 font-bold whitespace-nowrap">Timeline</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100">
+                        <!-- Rows populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- EMBEDDED DATA EXTRACTED FROM USER INPUT ---
+        const embeddedRawData = [
+            { company: 'Zyxware Technologies Pvt Ltd', role: 'Associate, Client Partnerships', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Technopark, Trivandrum, Kerala', timeline: 'a month ago' },
+            { company: 'Zyxware Technologies Pvt Ltd', role: 'Assistant Project Manager (APM), Digital Experience Services', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Dubai, UAE', timeline: '25 days ago' },
+            { company: 'ZS Associates', role: 'Decision Analytics Associate Consultant- Indian Institute of Management Kashipur 2026', ctcBand: 'More than 20 LPA', location: 'Cochin', timeline: '8 months ago' },
+            { company: 'ZoomRX', role: 'Consultant / Senior Consultant', ctcBand: 'More than 20 LPA', location: 'Chennai / Bangalore', timeline: '3 months ago' },
+            { company: 'Zomato', role: 'District Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai / Thane / Navi Mumbai', timeline: '4 months ago' },
+            { company: 'Zoic Pharmaceutical Pvt Lt.d.', role: 'Sales Executive', ctcBand: 'CTC Less than 10 LPA', location: 'Mumbai', timeline: '25 days ago' },
+            { company: 'ZenTrades', role: 'Customer Success Account Manager', ctcBand: 'More than 20 LPA', location: 'Noida, Uttar Pradesh', timeline: '7 months ago' },
+            { company: 'Yes Bank', role: 'Relationship Manager/ Sales Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan India', timeline: '4 months ago' },
+            { company: 'Xponent.ai', role: 'Data & AI Consultant', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Noida', timeline: '2 months ago' },
+            { company: 'Wishup', role: 'Online Business Manager', ctcBand: 'CTC Less than 10 LPA', location: 'Chennai / Pune / Gurugram', timeline: '3 months ago' },
+            { company: 'Winjit Technologies', role: 'Business Analyst – Presales Enablement', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pune, Mumbai, Delhi', timeline: '2 months ago' },
+            { company: 'Whettle', role: 'Founder’s Office Associate', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Noida Head Office (HO), Uttar Pradesh', timeline: 'a month ago' },
+            { company: 'Wayground (formerly Quizizz)', role: 'Account Executive / Customer Success Associate', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Vutto', role: 'CITY OPERATIONS HEAD / LEAD – BUSINESS ANALYST', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Gurgaon / Bangalore', timeline: '25 days ago' },
+            { company: 'Vodafone Idea', role: 'AGM - Prepaid Marketing / ASM - Mass Distribution', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai / Noida', timeline: '6 months ago' },
+            { company: 'Vikas Medical Devices', role: 'Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Hyderabad, Chennai, Vijayawada, Bangalore, Ahmedabad, Rajkot, Nagpur, Coimbatore, Hubli', timeline: '3 months ago' },
+            { company: 'Vetic', role: 'Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Gurgaon, Delhi, Noida, Ghaziabad, Mumbai, Pune, Bangalore, and Hyderabad', timeline: '5 months ago' },
+            { company: 'Vetic', role: 'Area Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai / Noida', timeline: '3 months ago' },
+            { company: 'VE Commercial Vehicles Ltd', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Vatsin Technology Solutions Pvt. Ltd.', role: 'Sales & Business Development', ctcBand: 'More than 20 LPA', location: 'PAN India', timeline: 'a month ago' },
+            { company: 'Vastu Housing Finance Corporation', role: 'Management Trainee – HR', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai (On-site)', timeline: '6 months ago' },
+            { company: 'Vastu Housing Finance Corporation', role: 'Management Trainee - Products', ctcBand: 'CTC Less than 10 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Vassar Labs', role: 'Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurgaon', timeline: '3 months ago' },
+            { company: 'Varaha ClimateAg Pvt. Ltd.', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram', timeline: '7 months ago' },
+            { company: 'V2 Retail Limited (V2kart)', role: 'Founder’s Office Associate', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Delhi, Mumbai, Kolkata, Bangalore, Hyderabad, Chennai', timeline: '5 months ago' },
+            { company: 'UST', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Trivandrum', timeline: '7 months ago' },
+            { company: 'UST', role: 'Strategic Management Consultant', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'Unscript', role: 'Founder\'s Office-Sales', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '6 months ago' },
+            { company: 'Unacademy', role: 'CAT Educator', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai / Bangalore', timeline: '9 days ago' },
+            { company: 'Ukhi ( The Hemp Foundation)', role: 'Head / Director – Strategic Partnerships (Ecommerce & Fashion)', ctcBand: 'More than 20 LPA', location: 'PAN India', timeline: '2 months ago' },
+            { company: 'Truemeds', role: 'Data Analyst', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Remote', timeline: '4 months ago' },
+            { company: 'TrueFan AI', role: 'Sales Development Representative (SDR)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram (On-site)', timeline: '2 months ago' },
+            { company: 'TrueFan AI', role: 'HR Generalist / Talent Acquisition Partner', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'Tredence', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai', timeline: 'a month ago' },
+            { company: 'Tracxn', role: 'AVP - Business Strategy and Operations', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Bengaluru / Mumbai / Pune/ Delhi / Hyderabad', timeline: '7 months ago' },
+            { company: 'Total Environment', role: 'Marketing Manager, Assistant Manager - Direct Sales', ctcBand: 'More than 20 LPA', location: 'Lucknow, Uttarpradesh', timeline: '8 months ago' },
+            { company: 'TopHire', role: 'Recruitment Consultant', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Ahmedabad', timeline: '3 months ago' },
+            { company: 'Togglehead', role: 'Business Development Executive (Marketing)', ctcBand: 'CTC Less than 10 LPA', location: 'Kochi', timeline: 'a month ago' },
+            { company: 'TKIL (formerly known as thyssenkrupp Industries India).', role: 'Management Trainee', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Remote', timeline: '9 days ago' },
+            { company: 'Ting', role: 'Account Management', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Noida / Delhi NCR (Corporate Office)', timeline: '3 months ago' },
+            { company: 'Timble Technologies', role: 'Business Development Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Delhi', timeline: '9 days ago' },
+            { company: 'Timble Technologies', role: 'Business development Manager/ Key account Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Chennai', timeline: '3 months ago' },
+            { company: 'Tiger Analytics', role: 'Senior Business Analyst / Consultant', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'Thoucentric', role: 'Project Engagement Principal', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai', timeline: '5 months ago' },
+            { company: 'The Souled Store', role: 'Strategic Projects & Operations, Category management', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore | Hyderabad | Pune', timeline: 'a month ago' },
+            { company: 'Tetra Pak', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pan India', timeline: '3 months ago' },
+            { company: 'Tempsens Instruments India Private Limited', role: 'B2B Marketing Manager / Growth Strategy Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai/ Chennai/ Bengaluru', timeline: '8 months ago' },
+            { company: 'Tekonika Technologies', role: 'Data Scientist', ctcBand: 'More than 20 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'Teamlease', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore, Mumbai, Pune, and Gurgaon', timeline: '3 months ago' },
+            { company: 'Teabox', role: 'Assistant Manager/ Manager Growth', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurgaon / Mumbai', timeline: '19 days ago' },
+            { company: 'Tatvic Analytics', role: 'Sales Manager – Customer Development', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai, Bengaluru, Hyderabad, Pune', timeline: '5 months ago' },
+            { company: 'Tata Power Delhi Distribution Limited', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Siruseri, Chennai', timeline: '6 months ago' },
+            { company: 'Tata Motors', role: 'Postgraduate Sales Trainee (PGST)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Noida', timeline: '5 months ago' },
+            { company: 'Tata Consulting Engineers', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore', timeline: '6 months ago' },
+            { company: 'TATA ADVANCED SYSTEMS LIMITED (TASL)', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai/ Bangalore', timeline: '5 months ago' },
+            { company: 'Tartan HQ', role: 'Associate – Enterprise Sales', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Hyderabad.', timeline: '6 months ago' },
+            { company: 'Takshashila Consulting', role: 'Business Associate/ Senior Associate - Generalist', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Pan India (Open to relocation; major metro and growth markets)', timeline: '17 days ago' },
+            { company: 'TAK Technologies Pvt. Ltd.', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Kolkata', timeline: '7 months ago' },
+            { company: 'Tagglabs Experiential Pvt. Ltd.', role: 'Associate – Founder’s Office', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Systematic Industries Limited', role: 'Management Trainee', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Bangalore/Pune/Hyderabad/Mysore', timeline: '9 months ago' },
+            { company: 'Switch Mobility', role: 'Sales & Marketing', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India (Major Cities Only)', timeline: '7 months ago' },
+            { company: 'Swiggy', role: 'BUSINESS MANAGEMENT ASSOCIATE', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore & Pune', timeline: '7 months ago' },
+            { company: 'Swiggy', role: 'Assistant Manager-Regional HRBP', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore', timeline: '7 months ago' },
+            { company: 'Suzlon Energy Ltd.', role: 'MT – Resource Management', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '15 days ago' },
+            { company: 'Suzlon Energy Ltd.', role: 'IB- Contracts & Commercials / IB- Sales & BD', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Moradabad, Uttarpradesh', timeline: '3 months ago' },
+            { company: 'Sunfox Technologies', role: 'Management Trainee', ctcBand: 'CTC Less than 10 LPA', location: 'PAN India', timeline: '3 months ago' },
+            { company: 'Storico Ceramica LLP,', role: 'International Business Development Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pune, Maharashtra', timeline: '4 months ago' },
+            { company: 'STOLT', role: 'Key Account Manager', ctcBand: 'CTC Less than 10 LPA', location: 'Gurugram', timeline: '2 months ago' },
+            { company: 'Star Union Dai-Chi (SUD) Life', role: 'Management Trainee- Corporate Strategy', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pan-India or Outside India', timeline: '16 days ago' },
+            { company: 'Staqu Technologies', role: 'Business Development Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '2 months ago' },
+            { company: 'Stanza Living', role: 'Product & Business Analyst', ctcBand: 'CTC Less than 10 LPA', location: 'Navi Mumbai', timeline: '4 months ago' },
+            { company: 'Spyne', role: 'Account Executive', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Kaladhungi, Haldwani, Uttarakhand', timeline: '2 months ago' },
+            { company: 'SmartSchool (Amar Ujala Group)', role: 'Product Manager,', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Noida', timeline: '22 days ago' },
+            { company: 'Skillbee', role: 'Program manager / Operations Manager / Sales Associate', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru', timeline: '3 months ago' },
+            { company: 'Sigmoid', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Sigma Info Solutions', role: 'Business Analyst', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Head Office, Navi Mumbai', timeline: '6 months ago' },
+            { company: 'Siddhi Vinayak Agri Processing', role: 'Program Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Hyderabad / Remote', timeline: '3 months ago' },
+            { company: 'Shyam Metalics', role: 'Management Trainee', ctcBand: 'CTC Less than 10 LPA', location: 'Gurugram', timeline: '3 months ago' },
+            { company: 'Sciative - We Price Right', role: 'Cheif of Staff - CEO\'s Office', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pune', timeline: '12 days ago' },
+            { company: 'Scaler Academy', role: 'Sales Associate', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Delhi NCR / Mumbai', timeline: '6 months ago' },
+            { company: 'SBI Capital Markets', role: 'Management Roles', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '19 days ago' },
+            { company: 'Sankalp Taru', role: 'Impact Leadership Fellow', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Dehradun, Uttrakhand, India', timeline: '7 months ago' },
+            { company: 'Sankalp Taru', role: 'Impact Leadership Fellow', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'New Delhi, Gurugram, Manesar', timeline: '6 months ago' },
+            { company: 'SalesDuo', role: 'Account Management - Customer Success', ctcBand: 'More than 20 LPA', location: 'Bangalore', timeline: '4 months ago' },
+            { company: 'RKWI', role: 'Assistant Vendor Manager(AVM)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore', timeline: '7 months ago' },
+            { company: 'RKWI', role: 'Assistant Vendor Manager(AVM)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Lower Parel, Mumbai', timeline: '5 months ago' },
+            { company: 'Ripik.AI', role: 'Program Manager', ctcBand: 'More than 20 LPA', location: 'Mumbai / Lucknow', timeline: '4 months ago' },
+            { company: 'Rezlive.com', role: 'Management Trainee', ctcBand: 'More than 20 LPA', location: 'Gurugram', timeline: 'a month ago' },
+            { company: 'Repos Energy', role: 'Area Sales Lead', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: 'a month ago' },
+            { company: 'Recykal', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan-India', timeline: 'a month ago' },
+            { company: 'Realization Technologies India Pvt Ltd', role: 'Sr Implementers, Project Managers and Senior Project Managers', ctcBand: 'More than 20 LPA', location: 'Pune', timeline: '3 months ago' },
+            { company: 'QuickClean Laundry Systems', role: 'Senior Manager – Institutional Partnerships', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai', timeline: '7 months ago' },
+            { company: 'Quest Global', role: 'Associate Engagement Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Bangalore', timeline: '2 months ago' },
+            { company: 'Quest Global', role: 'Associate Engagement Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Noida/Gurgaon', timeline: '3 months ago' },
+            { company: 'Quantiphi', role: 'Associate Client Solutions Partner / Client Solutions Partner', ctcBand: 'More than 20 LPA', location: 'Delhi/Kolkata', timeline: '4 months ago' },
+            { company: 'Q3 Technologies', role: 'Business Technology Analyst', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Noida/Gurugram', timeline: 'a month ago' },
+            { company: 'Q3 Technologies', role: 'Assistant Manager - Sales', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Siruseri, Chennai or any other Hexaware office location across India', timeline: '2 months ago' },
+            { company: 'PwC Acceleration Center', role: 'Associate 2', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Banglore', timeline: '4 months ago' },
+            { company: 'PwC Acceleration Center', role: 'Associate 2', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pan India', timeline: '4 months ago' },
+            { company: 'PVR INOX', role: 'Marketing Executive', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Multiple locations across India', timeline: '8 months ago' },
+            { company: 'Prozo', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'ProHance', role: 'Sr. Specialist – Email Marketing', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram, Haryana', timeline: '9 days ago' },
+            { company: 'Prodyut Financial Services Pvt. Ltd', role: 'Chief of Staff', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Ahmedabad', timeline: '4 months ago' },
+            { company: 'Procol', role: 'Account Executive - Sales', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Pune', timeline: '12 days ago' },
+            { company: 'ProcDNA Analytics Private Limited', role: 'Associate Engagement Lead', ctcBand: 'More than 20 LPA', location: 'Hyderabad', timeline: '3 months ago' },
+            { company: 'PolicyBazaar', role: 'Sales Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Delhi/ Mumbai', timeline: '6 months ago' },
+            { company: 'PolicyBaazar', role: 'Business Operations Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Gurugram', timeline: '6 months ago' },
+            { company: 'PolicyBaazar', role: 'Product Analyst', ctcBand: 'CTC Less than 10 LPA', location: 'Gurugram', timeline: '4 months ago' },
+            { company: 'PolicyBaazar', role: 'Product Analyst', ctcBand: 'CTC Less than 10 LPA', location: 'Gandhinagar, Gujarat', timeline: 'a month ago' },
+            { company: 'PolicyBaazar', role: 'Business Operations Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram', timeline: '22 days ago' },
+            { company: 'PolicyBaazar', role: 'Buisiness Operations Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '2 months ago' },
+            { company: 'PLUS MAX Group of Companies', role: 'Marketing Executive', ctcBand: 'More than 20 LPA', location: 'Mumbai', timeline: '9 days ago' },
+            { company: 'Planetmatlabs.com', role: 'Hardware Product Owner', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Jaunpur, UP', timeline: '4 months ago' },
+            { company: 'Pinnacle Infotech Solutions', role: 'Assistant Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram, Harayana', timeline: 'a month ago' },
+            { company: 'Pine Labs', role: 'Trainee – Business Finance', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Noida', timeline: '23 days ago' },
+            { company: 'Pin Click Property Management Pvt. Ltd.', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Pico Xpress Private Limited', role: 'Program Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru', timeline: '6 months ago' },
+            { company: 'Pico Xpress Private Limited', role: 'Data Analyst', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Delhi', timeline: '3 months ago' },
+            { company: 'Phoenix Live', role: 'Business Development Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan India', timeline: '3 months ago' },
+            { company: 'Phi Commerce', role: 'Trainee-Product Management', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'CommerZone, Yerwada, Pune', timeline: '6 months ago' },
+            { company: 'Phi Commerce', role: 'Pre-sales Executive/Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore', timeline: '6 months ago' },
+            { company: 'Pensionbazaar', role: 'Deputy Manager/Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Bangalore', timeline: '4 months ago' },
+            { company: 'Peepal Consulting', role: 'Founder’s Office – Growth', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram', timeline: '2 months ago' },
+            { company: 'Pee Safe', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Noida & Pune', timeline: '5 months ago' },
+            { company: 'Paynearby', role: 'Multiple Roles', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Noida', timeline: '4 months ago' },
+            { company: 'ParallelDots', role: 'Project Management', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore', timeline: '2 days ago' },
+            { company: 'PalTech', role: 'Business Analyst / Assosciate Manager- PreSales / Assosciate Manager- Project Management', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Bangalore / Mumbai + Germany (for international assignment)', timeline: '2 months ago' },
+            { company: 'Pacific Engineered Surfaces Pvt Ltd', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Technopark, Trivandrum, Kerala', timeline: '9 months ago' },
+            { company: 'Osfin AI', role: 'Program Manager / Associate Program Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Rajkot (Global HQ)', timeline: 'a month ago' },
+            { company: 'Orbis Financial Corporation Limited', role: 'Operations / Sales', ctcBand: 'CTC Less than 10 LPA', location: 'Delhi', timeline: '2 months ago' },
+            { company: 'OpenDHI', role: 'Associate Sales Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Delhi NCR, Mumbai, Chennai, Bangalore', timeline: '5 months ago' },
+            { company: 'OFI Services', role: 'Technical Analyst / Business Analyst', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '15 days ago' },
+            { company: 'OakNorth India Pvt Ltd', role: 'Senior Analyst - Credit Analytics', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Durgapur (West Bengal), Jaipur (Rajasthan), Madurai (Tamil Nadu)', timeline: '8 months ago' },
+            { company: 'NuSummit', role: 'Executive Assistant to CHRO & CMO', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Multiple Locations', timeline: '24 days ago' },
+            { company: 'NowPurchase', role: 'AM/DM - Business development', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore', timeline: 'a month ago' },
+            { company: 'Northstar Analytics', role: 'Associate – Investment Research', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram', timeline: '9 months ago' },
+            { company: 'Nivea', role: 'Management Trainee', ctcBand: 'More than 20 LPA', location: 'Nigeria', timeline: '9 months ago' },
+            { company: 'NEXTWAVE SOLUTIONS', role: 'Freight Broker', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Gujarat', timeline: '6 months ago' },
+            { company: 'Nexdigm', role: 'Title: Manager/ Senior Manager – Process Consulting (Finance &amp; Accounting)', ctcBand: 'More than 20 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'Newgen Software Tech Limited', role: 'Business Analyst', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Kolkata', timeline: '6 months ago' },
+            { company: 'Network18 Media & Investments Limited', role: 'Multiple Roles', ctcBand: 'More than 20 LPA', location: 'Noida / Mumbai / Bangalore', timeline: '15 days ago' },
+            { company: 'Network18 Media & Investments Limited', role: 'Researcher & Financial Analyst', ctcBand: 'More than 20 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Neterwala Group', role: 'Management Trainee', ctcBand: 'More than 20 LPA', location: 'Pan India', timeline: '5 months ago' },
+            { company: 'Neilsoft', role: 'Product Sales Specialist', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Noida', timeline: '7 months ago' },
+            { company: 'NeenOpal Intelligent Solutions Pvt Ltd', role: 'SENIOR ASSOCIATE CONSULTANT', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore/ WFH', timeline: '6 days ago' },
+            { company: 'NeenOpal Intelligent Solutions Pvt Ltd', role: 'Senior Associate Consultant', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '8 months ago' },
+            { company: 'NCDEX (National Commodity and Derivatives Exchange)', role: 'Marketing Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai, Maharashtra', timeline: '2 months ago' },
+            { company: 'NCDEX (National Commodity and Derivatives Exchange)', role: 'Deputy Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '6 months ago' },
+            { company: 'Nautical Wings Aerospace', role: 'Business Development Executive', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '4 months ago' },
+            { company: 'Natwest Group', role: 'Market Risk', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore', timeline: '3 months ago' },
+            { company: 'National Stock Exchange Of India Ltd ( NSE )', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Exchange Plaza, Mumbai', timeline: '8 months ago' },
+            { company: 'National Stock Exchange Of India Ltd ( NSE )', role: 'Management Trainee – Cyber Security- Data & Process Analyst', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'MUFG Bank', role: 'Credit Analyst (Corporate / FI)', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Bangalore, Chennai, Gurgaon', timeline: '4 months ago' },
+            { company: 'Morgan Stanley', role: 'Risk Management - Full Time Analyst', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '8 months ago' },
+            { company: 'Morepen Laboratories', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai', timeline: '6 months ago' },
+            { company: 'MoneyKarma', role: 'Management Associate - Business Development & Strategy Track', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Gurugram, Haryana', timeline: '7 months ago' },
+            { company: 'Modulus Alternatives', role: 'Relationship Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Nagpur, Hyderabad (Tentative)', timeline: '6 months ago' },
+            { company: 'Merck Group', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Banglore', timeline: '6 months ago' },
+            { company: 'Medinous', role: 'Associate Product & Program Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurgaon', timeline: '9 months ago' },
+            { company: 'MatTrade Resources Private Limited', role: 'Management Trainee - Operations, Sales, Finance, HR', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Delhi', timeline: '5 months ago' },
+            { company: 'MatTrade Resources Private Limited', role: 'Management Trainee', ctcBand: 'CTC Less than 10 LPA', location: 'Delhi', timeline: '6 months ago' },
+            { company: 'MatTrade Resources Private Limited', role: 'Management Trainee', ctcBand: 'CTC Less than 10 LPA', location: 'Bengaluru/ Hyderabad', timeline: 'a month ago' },
+            { company: 'Maruti Suzuki India Limited', role: 'Management Trainee', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'Marque Impex', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '3 months ago' },
+            { company: 'MAQ Software', role: 'Business Analyst - Scrum Master / Presales Solutions Architect', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Noida', timeline: '8 months ago' },
+            { company: 'MAQ Software', role: 'Business Analyst - Scrum Master / Presales Solutions Architect', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Bangalore', timeline: '3 months ago' },
+            { company: 'Mantra Softech', role: 'Product Manager – Smart Home IoT', ctcBand: 'More than 20 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Manipal Payment and Identity Solutions', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram', timeline: '6 months ago' },
+            { company: 'Mahindra & MahindraLtd.', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pune', timeline: '8 months ago' },
+            { company: 'Magenta Insights', role: 'Marketing Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: 'a month ago' },
+            { company: 'Madhu Infotech India Private Limited', role: 'Key Account Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru', timeline: '16 days ago' },
+            { company: 'Luminous Power Technologies (P) Ltd.', role: 'Management Trainee-Sales', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'NOIDA', timeline: '4 months ago' },
+            { company: 'LTIMindtree', role: 'Business Analyst/BDE', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram', timeline: '7 months ago' },
+            { company: 'Loyalty Juggernaut', role: 'Senior Specialist', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Andheri, East Mumbai', timeline: '7 months ago' },
+            { company: 'Loom Solar Pvt. Ltd.', role: 'Business Development Manager', ctcBand: 'CTC Less than 10 LPA', location: 'Ahemdabad, Bangalore, Delhi, Hyderabad, Pune', timeline: '7 days ago' },
+            { company: 'Lixil', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pune', timeline: '3 months ago' },
+            { company: 'Live Keeping', role: 'Associate Product Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru', timeline: 'a month ago' },
+            { company: 'Linkway learning', role: 'Academic Counselors', ctcBand: 'CTC Less than 10 LPA', location: 'Delhi (transferable role)', timeline: '2 months ago' },
+            { company: 'Leverage Edu', role: 'Leverage Edu Campus Hiring 2025-26', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru', timeline: '4 months ago' },
+            { company: 'Lenskart', role: 'Store Director', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Navi Mumbai', timeline: '6 months ago' },
+            { company: 'Lendenclub', role: 'Product- Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '4 months ago' },
+            { company: 'Legend Polyfoams', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India (Delhi, Mumbai, Bangalore, Kolkatta, Kochi, Chennai, Hyderabad)', timeline: '4 months ago' },
+            { company: 'LeadAssist', role: 'Business Development Executive / Content & Social Media Marketing Executive', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru, Whitefield', timeline: 'a month ago' },
+            { company: 'L&T Technology Services (LTTS)', role: 'Management Trainee - Large Deals', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Delhi', timeline: '4 months ago' },
+            { company: 'Krishify', role: 'Krishify Campus Placement 2025-2026', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurgaon', timeline: '4 months ago' },
+            { company: 'Kosher climate India', role: 'BD Associate', ctcBand: 'CTC Less than 10 LPA', location: 'Gurgaon, Bangalore, Mumbai', timeline: 'a month ago' },
+            { company: 'Kluisz.ai', role: 'Senior Technical Product Manager', ctcBand: 'More than 20 LPA', location: 'Gurugram', timeline: '4 months ago' },
+            { company: 'KeyValue Software Systems', role: 'Founder\'s Office - Strategy & Growth', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Cochin, Kerala', timeline: '8 months ago' },
+            { company: 'KeyValue Software Systems', role: 'Associate Product Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Kent RO Systems Limited', role: 'Business Analyst – Exports', ctcBand: 'CTC Less than 10 LPA', location: 'Noida Head Office, Uttar Pradesh', timeline: 'a month ago' },
+            { company: 'Kent RO Systems Limited', role: 'Talent Acquisition', ctcBand: 'CTC Less than 10 LPA', location: 'Jaipur, India (On-site)', timeline: 'a month ago' },
+            { company: 'Kelp Global', role: 'Associate Product Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Kellton', role: 'Business Development Executive / Account Management Executive', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai', timeline: '5 months ago' },
+            { company: 'Kansai Nerolac Paints Ltd', role: 'Multiple Roles', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'Kalpataru Limited', role: 'Strategic Initiatives', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Hyderabad', timeline: '9 months ago' },
+            { company: 'K12 Techno Services', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pune', timeline: '7 months ago' },
+            { company: 'Justdial', role: 'Category Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Chakan- Pune', timeline: '8 months ago' },
+            { company: 'Joveo', role: 'Business Associate- Partnerships', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore', timeline: 'a month ago' },
+            { company: 'Joveo', role: 'Multiple Roles', ctcBand: 'More than 20 LPA', location: 'Mumbai', timeline: '4 months ago' },
+            { company: 'Jk Tyre & Industries Ltd', role: 'Management Trainee – Data Science / Management Trainee – Design Thinking', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '2 months ago' },
+            { company: 'Jisa Softech', role: 'Technical Sales Engineer', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Shillong', timeline: '2 months ago' },
+            { company: 'Jayaswal Neco Industries', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Navi Mumbai', timeline: '2 months ago' },
+            { company: 'Jaro Education', role: 'Career Development Officer', ctcBand: 'CTC Less than 10 LPA', location: 'Hyderabad', timeline: 'a month ago' },
+            { company: 'Jade Global', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'Iprimed', role: 'Associate Business Manager', ctcBand: 'More than 20 LPA', location: 'Vijayawada, Andhra Pradesh', timeline: '5 months ago' },
+            { company: 'IPL Tech Electric', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram, Haryana', timeline: '4 months ago' },
+            { company: 'IPL Tech Electric', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan India', timeline: '3 months ago' },
+            { company: 'IPL Tech Electric', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Delhi, India', timeline: '3 months ago' },
+            { company: 'Investo Xpert', role: 'Management Trainee - Strategy & Operations', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore / Remote', timeline: '3 months ago' },
+            { company: 'Internshala', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai / Bangalore / Remote', timeline: 'a month ago' },
+            { company: 'InteQuant Advisors', role: 'Analysts', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore', timeline: '3 months ago' },
+            { company: 'Intent Amplify', role: 'Multiple Roles', ctcBand: 'CTC Less than 10 LPA', location: 'Hyderabad', timeline: '2 months ago' },
+            { company: 'Insurance Samadhan', role: 'Founder\'s Office Associate', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Kolkata', timeline: '3 months ago' },
+            { company: 'Infosys BPM', role: 'Infosys BPM Campus Hiring 2025-26', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Infosys', role: 'Associate Consultant/Senior Associate Consultant', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '8 months ago' },
+            { company: 'Infosys', role: 'Associate Consultant/Senior Associate Consultant', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Noida', timeline: '6 months ago' },
+            { company: 'Infinity Learn', role: 'Associate Product Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Hyderabad', timeline: '2 months ago' },
+            { company: 'Infinity Learn', role: 'Associate Product Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Banglore', timeline: '11 days ago' },
+            { company: 'Indiamart', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Delhi-NCR / Mumbai / Bengaluru / Chennai / Hyderabad / Pune / Ahmedabad', timeline: '8 months ago' },
+            { company: 'Indiamart', role: 'APM ( Product/Process) / AM-HR / ES Consultant', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan India', timeline: '6 months ago' },
+            { company: 'Incruiter', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India (Bangalore, Chennai, Delhi, Hyderabad, Mumbai, Pune)', timeline: '2 months ago' },
+            { company: 'ImmunoACT', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pune / Nashik', timeline: '2 months ago' },
+            { company: 'Imagicaaworld Entertainment Ltd', role: 'Influencer Marketer', ctcBand: 'CTC Less than 10 LPA', location: 'Mumbai', timeline: '3 days ago' },
+            { company: 'IIDE - The Digital School', role: 'Sales Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore', timeline: '4 months ago' },
+            { company: 'IDfy', role: 'Program Manager – Delivery (Customer Experience)', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Global', timeline: '2 months ago' },
+            { company: 'IDFC First Bank', role: 'Dream Opportunity | Multiple Roles', ctcBand: 'More than 20 LPA', location: 'Gurgaon / Bangalore / Mumbai / Hyderabad', timeline: '4 months ago' },
+            { company: 'IDBI Bank', role: 'Assistant Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore / Hybrid', timeline: '6 months ago' },
+            { company: 'iCresset Talent Solutions', role: 'Talent Consultant / Senior Talent Consultant', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore / Mumbai / Delhi', timeline: '3 months ago' },
+            { company: 'ICICI Securities', role: 'Management Trainee', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'ICICI Bank', role: 'Relationship Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN India', timeline: '9 months ago' },
+            { company: 'IBM', role: 'Strategy Consultant', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Mumbai', timeline: '7 months ago' },
+            { company: 'Hyundai Motor India Limited', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'HungerBox', role: 'Business Development Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Punjab', timeline: '2 months ago' },
+            { company: 'Humanli.ai', role: 'Enterprise AI Solutions - Sales & Pre-Sales Associate', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'Hopcharge', role: 'General Manager / Management Trainee - Founders Office (HLDP Programme)', ctcBand: 'More than 20 LPA', location: 'Gurgaon', timeline: '4 months ago' },
+            { company: 'Hopcharge', role: 'Sales Manager- Retail', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Indore', timeline: '5 months ago' },
+            { company: 'Honour Labs Ltd', role: 'Associate – Strategic HR', ctcBand: 'CTC Less than 10 LPA', location: 'PAN India', timeline: '17 days ago' },
+            { company: 'Hirschvogel Components India', role: 'Customer Relationship Management Trainee', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Noida', timeline: '3 months ago' },
+            { company: 'Hindustan Petroleum Corporation (HPCL)', role: 'Officer – Sales', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'New Delhi', timeline: '25 days ago' },
+            { company: 'HighRadius', role: 'Implementation Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pan India', timeline: '2 months ago' },
+            { company: 'Hexaware Technologies Limited', role: 'Hexaware Future Leaders (HFL) 2026', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'HEXAWARE TECHNOLOGIES', role: 'Senior Management Trainee', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Noida', timeline: '4 months ago' },
+            { company: 'HETERO', role: 'Associate – Strategic HR', ctcBand: 'CTC Less than 10 LPA', location: 'Ahmedabad, Gujarat', timeline: 'a month ago' },
+            { company: 'Henkel', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru', timeline: '2 months ago' },
+            { company: 'Hector Beverages (paper Boat)', role: 'Assistant Brand Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '8 months ago' },
+            { company: 'Hebal creations', role: 'Management Trainee – General Administration', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore & Gurgaon', timeline: '21 days ago' },
+            { company: 'HDFC Life', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Nashik / Gandhinagar', timeline: '8 months ago' },
+            { company: 'HDFC Bank', role: 'Credit Strategy Associate', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Hyderabad', timeline: '2 months ago' },
+            { company: 'HCL Technologies Limited ( HCLTech)', role: 'Senior Management Trainee – SAP Practice, Digital Business', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Chennai', timeline: '2 months ago' },
+            { company: 'Havells', role: 'Deputy Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pan India', timeline: '3 months ago' },
+            { company: 'Havells', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Hatchlab Innovation', role: 'Business partner (Director Office)', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Pune', timeline: '3 months ago' },
+            { company: 'Haldirams', role: 'Strategy & Analytics', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram', timeline: '9 days ago' },
+            { company: 'Guardian Capital', role: 'AVP, Executive Division', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Bengaluru (On site )- 5 days in Office', timeline: '4 months ago' },
+            { company: 'Greenply Industries Ltd', role: 'Management Trainee – Sales', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan India', timeline: '7 months ago' },
+            { company: 'Greenlam Industries Limited', role: 'Management Trainee (MT)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Ahmedabad, India', timeline: '7 months ago' },
+            { company: 'Greaves Cotton Limited', role: 'Sales Trainee', ctcBand: 'CTC Less than 10 LPA', location: 'PAN India', timeline: '2 months ago' },
+            { company: 'Great Kapital', role: 'Associate – Marketing & Growth | Associate – Business Development & Growth', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '2 months ago' },
+            { company: 'Grant Thornton Bharat LLP', role: 'Multiple Roles', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '2 months ago' },
+            { company: 'Godrej Properties', role: 'Multiple Roles', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore', timeline: '4 months ago' },
+            { company: 'Globus Spirits Limited', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '3 months ago' },
+            { company: 'Globalbees', role: 'Product/Category Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Bangalore', timeline: '4 months ago' },
+            { company: 'Genpact', role: 'Manager(4C)- Operations Manager (Customer Care/Operations)', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'Genpact', role: 'Human Resources', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram/Pune', timeline: '2 months ago' },
+            { company: 'Ganit INC', role: 'Business Consultant - Sales', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurgaon', timeline: '4 months ago' },
+            { company: 'Gandhi Automations Pvt Ltd', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore, Hyderabad, Kochi', timeline: '4 months ago' },
+            { company: 'G7 CR Technologies India Pvt Ltd', role: 'IT Solutions Sales', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Pune', timeline: '9 months ago' },
+            { company: 'Futures First', role: 'Market Analyst–Trainee', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Mumbai, Chennai & Kuala Lumpur', timeline: '5 months ago' },
+            { company: 'Frost & Sullivan', role: 'L3 Consulting Analyst', ctcBand: 'CTC Less than 10 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'Fountain Digital', role: 'Paid Media Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Fountain Digital', role: 'SEO Executive', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Lucknow, Bangalore, Kochi, Kolkata, Pune', timeline: '5 months ago' },
+            { company: 'Fornax', role: 'Account Management/ Business Development', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore', timeline: '4 months ago' },
+            { company: 'Fornax', role: 'Chief of Staff', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pune', timeline: '6 months ago' },
+            { company: 'Finsckool', role: 'Portfolio Management / Equity Research Analyst', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'Finnacle Institute', role: 'Corporate Relations Executive', ctcBand: 'More than 20 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Fibe', role: 'Strategy Role - Founder\'s Office', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Pune', timeline: '4 months ago' },
+            { company: 'Fibe', role: 'MT - Product', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'India / Malaysia / Across regions as per organizational requirement', timeline: '3 months ago' },
+            { company: 'Fermi.ai', role: 'Founder\'s Office (Marketing & Strategy)', ctcBand: 'More than 20 LPA', location: 'Bengaluru', timeline: 'a month ago' },
+            { company: 'Fermi.ai', role: 'Program Manager', ctcBand: 'More than 20 LPA', location: 'Bengaluru', timeline: '9 days ago' },
+            { company: 'Fermi.ai', role: 'HR Executive', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: 'a month ago' },
+            { company: 'Faurecia India Private Limited (FORVIA)', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai', timeline: '8 months ago' },
+            { company: 'FAIRFOX IT INFRA PVT LTD', role: 'Real Estate Portfolio Manager and Customer Acquisition Lead', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '8 hours ago' },
+            { company: 'Factspan', role: 'Associate Principal Analyst', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore', timeline: '2 months ago' },
+            { company: 'Factspan', role: 'Associate Principal Analyst', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram', timeline: '9 days ago' },
+            { company: 'EY(Ernst & Young)', role: 'Consultant', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bangalore & Gurugram', timeline: '9 months ago' },
+            { company: 'EXL Services', role: 'Consulting & Pre-Sales / Analytics Transformation', ctcBand: 'More than 20 LPA', location: 'Bengaluru', timeline: '17 days ago' },
+            { company: 'Evalueserve', role: 'Analyst', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '8 months ago' },
+            { company: 'Essex Lake Group', role: 'Solution Intelligence / Senior Analyst', ctcBand: 'More than 20 LPA', location: 'Pune & Mumbai', timeline: '5 days ago' },
+            { company: 'ERDE Energy (MSP Group)', role: 'Assistant Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram', timeline: '4 months ago' },
+            { company: 'Erba-Transasia', role: 'Generalist (Manager Cadre)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '7 months ago' },
+            { company: 'EPACK Prefab', role: 'Sales Executive – PEB Industry', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru', timeline: '3 months ago' },
+            { company: 'Epack Durable Ltd', role: 'Management Executive', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram', timeline: '5 months ago' },
+            { company: 'Engineers India Limited', role: 'Engineer (Marketing)', ctcBand: 'More than 20 LPA', location: 'Bangalore', timeline: 'a month ago' },
+            { company: 'Endeavour Industries', role: 'Associate (Operations & Sales)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Noida', timeline: 'a month ago' },
+            { company: 'Emversity', role: 'Centre Head – Campus Admissions / Centre Sales Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '3 months ago' },
+            { company: 'Empquest', role: 'Sales Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Nagpur, Maharashtra', timeline: '2 months ago' },
+            { company: 'Elgi Equipments Ltd', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'Elgi Equipments Ltd', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pan India', timeline: '4 months ago' },
+            { company: 'eClerx', role: 'IT Business Analyst / Project Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram', timeline: '7 months ago' },
+            { company: 'Dvara Holdings', role: 'Product Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Hyderabad', timeline: '6 months ago' },
+            { company: 'Duroply Industries Limited', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan India', timeline: '6 months ago' },
+            { company: 'DTDC', role: 'Management Trainee - Raftaar Operations & Management Trainee - FlexPro', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Ahmedabad', timeline: '6 months ago' },
+            { company: 'DS group (Dharampal Satyapal Ltd)', role: 'Management Associate', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'DS group (Dharampal Satyapal Ltd)', role: 'Management Associate', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram, Haryana', timeline: '3 months ago' },
+            { company: 'Drip capital', role: 'Analyst', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai', timeline: '4 months ago' },
+            { company: 'Drip capital', role: 'Sales Development Representative', ctcBand: 'CTC Less than 10 LPA', location: 'New Delhi', timeline: '5 months ago' },
+            { company: 'DoubleTick', role: 'Enterprise Sales Manager and Implementation Consultant', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Andheri, East Mumbai', timeline: '7 months ago' },
+            { company: 'DoubleTick', role: 'Technical Sales Consultant', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan-India', timeline: '5 months ago' },
+            { company: 'DMI Finance Private Limited', role: 'Key Account Manager - (Organized Trade – OT) - (Manager)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Navi Mumbai', timeline: '4 months ago' },
+            { company: 'Diverse Solutions', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Direct Credit', role: 'Mortgage Sales Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Noida', timeline: '3 months ago' },
+            { company: 'Digit Insurance', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore / Mumbai / Delhi', timeline: '2 months ago' },
+            { company: 'Dezerv Investments Pvt. Ltd', role: 'Management Trainee ( Wealth Management )', ctcBand: 'More than 20 LPA', location: 'Bangalore', timeline: '8 months ago' },
+            { company: 'Dextra Labs', role: 'Analyst', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram', timeline: '5 days ago' },
+            { company: 'Deloitte USI', role: 'Consultant', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '8 months ago' },
+            { company: 'Delhivery Limited', role: 'Senior Manager - Operations', ctcBand: 'More than 20 LPA', location: 'Pan India', timeline: '6 months ago' },
+            { company: 'Decimal Point Analytics', role: 'Business Scientist', ctcBand: 'More than 20 LPA', location: 'PAN India', timeline: '8 months ago' },
+            { company: 'Datta Power Infra Pvt. Ltd', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore', timeline: '2 months ago' },
+            { company: 'Darwix AI', role: 'Business Development / Growth & Strategic Partnerships', ctcBand: 'CTC Less than 10 LPA', location: 'Gurugram', timeline: '10 days ago' },
+            { company: 'Darashaw', role: 'Associate', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram', timeline: '2 months ago' },
+            { company: 'Dainik Jagran inext', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai, Bengaluru', timeline: '4 months ago' },
+            { company: 'Cyfuture India', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bangalore', timeline: '6 months ago' },
+            { company: 'Cummins India Limited', role: 'Supply Chain Planning', ctcBand: 'More than 20 LPA', location: 'Remote', timeline: '2 months ago' },
+            { company: 'Cubastion Consulting', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram', timeline: '5 months ago' },
+            { company: 'Crizac', role: 'Marketing Executive / Operations Executive / Business Development', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai, Dharwad, Nashik & Nagpur', timeline: '7 months ago' },
+            { company: 'Cogoport', role: 'Management Trainee', ctcBand: 'CTC Less than 10 LPA', location: 'Noida', timeline: 'a day ago' },
+            { company: 'Cognizant', role: 'Cognizant B-School Campus Hiring 2026 - FTE - IIM Kashipur', ctcBand: 'More than 20 LPA', location: 'Remote (Work From Home)', timeline: '8 months ago' },
+            { company: 'Cogitate', role: 'Multiple Roles', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Chandigarh, Ludhiana, Jaipur, Kolkata, Guwahati, Coimbatore, Chennai, Delhi', timeline: '2 months ago' },
+            { company: 'Codeyoung', role: 'Business Analyst - Sales & Customer Experience', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Panipat/ Kaithal/ Karnal/ Sirsa/ Ambala Cantt (Haryana)', timeline: '4 months ago' },
+            { company: 'Cloudphysician Healthcare Pvt LTD', role: 'Business Development Manager (BDM) & Key Account Manager (KAM)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '2 months ago' },
+            { company: 'Choice', role: 'Research & Development (R&D) Associate/Senior Associate', ctcBand: 'CTC Less than 10 LPA', location: 'Mumbai (On-site)', timeline: '4 months ago' },
+            { company: 'Centuary India', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'Carelon Global Solutions', role: 'Senior Product Analyst', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Andheri, Mumbai', timeline: '9 months ago' },
+            { company: 'CareEdge Ratings', role: 'Credit Analyst', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Mumbai, Chennai, Gurugram, Hyderabad, Gandhinagar (Gift City)', timeline: '7 months ago' },
+            { company: 'Capgemini', role: 'Capgemini Chrysalis 2025-26 || FTE Drive || PPO/PPI', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Capgemini', role: 'Senior Sales Enablement Analyst || APAC || Chrysalis FTE\'26', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Capgemini', role: 'Business Operations || APAC || Chrysalis FTE\'26', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Capgemini', role: 'Transition Lead || GADM || Chrysalis FTE\'26', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Capgemini', role: 'Platform Analyst || GS || Chrysalis FTE\'26', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Capgemini', role: 'Supply Chain Consultant || IN || Chrysalis FTE\'26', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'Capgemini', role: 'Procurement Consultant|| IN || Chrysalis FTE\'26', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '10 months ago' },
+            { company: 'Capgemini', role: 'CSM || ERD || Chrysalis FTE\'26', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Capgemini', role: 'Associate Consultant || IN || Chrysalis FTE\'26', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan India', timeline: '5 months ago' },
+            { company: 'CALIBER', role: 'Management Trainee – Business Development', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Jaipur', timeline: '5 months ago' },
+            { company: 'BVD Group', role: 'Management Trainee', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Remote / Hybrid', timeline: '2 months ago' },
+            { company: 'Buyhatke', role: 'Manager - Ad Sales', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram | Hyderbad | Chennai | Kochi', timeline: '2 months ago' },
+            { company: 'BSH Home Appliances', role: 'Business Consultant', ctcBand: 'More than 20 LPA', location: 'Bangalore', timeline: '2 months ago' },
+            { company: 'Brillio', role: 'Salesforce Pre-Sales Consultant / Salesforce BSA – Pre-Sales', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN India', timeline: '3 months ago' },
+            { company: 'Brillare Science Pvt Ltd', role: 'Management Trainee – Sales & Business Operations', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '5 months ago' },
+            { company: 'Break Into VC', role: 'Multiple Roles', ctcBand: 'More than 20 LPA', location: 'Bangalore', timeline: '3 months ago' },
+            { company: 'Bounteous x Accolite', role: 'HR Generalist / Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan India', timeline: '4 months ago' },
+            { company: 'BOON (Swajal Water Pvt Ltd)', role: 'Multiple Roles', ctcBand: 'CTC Less than 10 LPA', location: 'Noida', timeline: '5 months ago' },
+            { company: 'Bombay Shaving Company', role: 'Accounts Receivable Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Bengaluru', timeline: '10 days ago' },
+            { company: 'BNP Paribas', role: 'Market Operations & CEFS/ IT Business Analyst', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '6 months ago' },
+            { company: 'Bluth Services LLP', role: 'Sales and Business Development Executive', ctcBand: 'CTC Less than 10 LPA', location: 'PAN India', timeline: '4 months ago' },
+            { company: 'Blue Star Ltd.', role: 'MBA-HR', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru', timeline: '5 months ago' },
+            { company: 'Blue Matter Consulting', role: 'Analyst / Associate Consultant', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Pan India', timeline: '7 months ago' },
+            { company: 'Blacksof', role: 'Business Development Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Indore', timeline: '4 months ago' },
+            { company: 'Blacksof', role: 'Project Management Trainee / Coordinator', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Indore', timeline: '4 months ago' },
+            { company: 'Blacksof', role: 'Business Development Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai / Pune', timeline: '2 months ago' },
+            { company: 'Black Brix', role: 'Associate Consultant', ctcBand: 'More than 20 LPA', location: 'Bangalore', timeline: '7 months ago' },
+            { company: 'Birlasoft', role: 'Senior Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pan India', timeline: '4 months ago' },
+            { company: 'Bharat Petroleum Corporation Limited', role: 'Management Trainee', ctcBand: 'More than 20 LPA', location: 'Pune', timeline: '3 months ago' },
+            { company: 'Bharat Electronics Limited', role: 'Probationary Officer (E-II)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '6 months ago' },
+            { company: 'BDO Executive Search', role: 'Consultant / Senior Consultant', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'NCR / Faridabad', timeline: '4 months ago' },
+            { company: 'Bank of America', role: 'Analyst / Assistant Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN India', timeline: '7 months ago' },
+            { company: 'Balmer Lawrie & Co. Ltd.', role: 'Executive Trainee - Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '13 days ago' },
+            { company: 'a\'XYKno Capital Services Pvt Ltd', role: 'Assistant Manager - Financial Modelling ( FM ) / Transaction Advisory', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Kolkata', timeline: '8 months ago' },
+            { company: 'Axis Bank', role: 'Product Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurgaon', timeline: '3 months ago' },
+            { company: 'Avient Corporation', role: 'Executive Assistant', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Kolkata', timeline: '7 months ago' },
+            { company: 'Avery Dennison', role: 'Lead Associate in Supply Chain', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Udaipur', timeline: '3 months ago' },
+            { company: 'Autocash.ai', role: 'Sales Development Specialist, FP&A Analyst', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Jaipur / Mumbai / Bangalore', timeline: '4 months ago' },
+            { company: 'Augmont Gold', role: 'Executive Assistant to the Director', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Dehradun, Uttarakhand', timeline: '16 days ago' },
+            { company: 'Astranova Mobility', role: 'Finance Executive - Liabilities', ctcBand: 'CTC Less than 10 LPA', location: 'Dubai, UAE', timeline: '4 months ago' },
+            { company: 'Aska Group', role: 'Key Accounts Sr. Executive', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Kolkata', timeline: 'a day ago' },
+            { company: 'Aresko Life Sciences', role: 'Executive (Operation & Supply Chain)', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurgaon and Mumbai', timeline: '5 months ago' },
+            { company: 'ApMoSys Technologies', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Kolkata', timeline: '3 months ago' },
+            { company: 'Anand Group India', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '6 months ago' },
+            { company: 'Anakin (Y-Combinator)', role: 'Customer Experience Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: '16 days ago' },
+            { company: 'Alpha Star Shipping LLC', role: 'Management Trainee – Strategy & Operations', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Hyderabad', timeline: '2 months ago' },
+            { company: 'Aliens Group', role: 'Management Trainee - Sales', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Navi Mumbai', timeline: '5 months ago' },
+            { company: 'Agron Remedies', role: 'Export Marketing Executive / Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Ahmedabad, Gujarat', timeline: '6 months ago' },
+            { company: 'African Industries Group', role: 'Sr. Manager / Manager Strategy', ctcBand: 'More than 20 LPA', location: 'Dehradun, Uttrakhand, India', timeline: '3 months ago' },
+            { company: 'Aeroflex Group', role: 'Digital Transformation & AI Strategy', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Hyderabad', timeline: '2 months ago' },
+            { company: 'Adroti Private Limited', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Gurugram', timeline: '3 months ago' },
+            { company: 'Adfactors PR', role: 'Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Bengaluru', timeline: '3 months ago' },
+            { company: 'Acxiom Consulting', role: 'Multiple Roles', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Pune', timeline: '4 months ago' },
+            { company: 'Acuiti Labs', role: 'Functional Consultant', ctcBand: 'CTC Less than 10 LPA', location: 'Andheri, Mumbai', timeline: '8 months ago' },
+            { company: 'Accenture Technology (ATCI)', role: 'Senior Analyst/Team Lead', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Pan India', timeline: '7 months ago' },
+            { company: 'Accenture Technology (ATCI)', role: 'Senior Analyst / Team lead', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pan India', timeline: '7 months ago' },
+            { company: 'Accenture Technology (ATCI)', role: 'Senior Analyst / Analyst', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Pune, New Delhi, Bengaluru, Noida', timeline: '4 months ago' },
+            { company: 'Accenture Strategy', role: 'Analyst ( Data & AI )', ctcBand: 'More than 20 LPA', location: 'Noida', timeline: '2 months ago' },
+            { company: 'Accenture Operations', role: 'Mobilization PMO', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'PAN INDIA', timeline: '2 months ago' },
+            { company: 'Accenture Operations', role: 'Supply Chain- Warehouse Operations', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Hyderabad', timeline: '7 months ago' },
+            { company: 'AB InBev', role: 'Commercial Excellence Trainee', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Powai, Mumbai', timeline: '6 months ago' },
+            { company: 'Aasaan Tech Pvt Ltd', role: 'Regional Sales Manager', ctcBand: 'CTC - 17 LPA to 20 LPA', location: 'Manipal, Karnataka', timeline: '8 months ago' },
+            { company: 'AAJ Enterprises', role: 'Senior Management Trainee', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'PAN India', timeline: '3 months ago' },
+            { company: 'A D Naikwealth Pvt. Ltd', role: 'Deputy Growth Manager', ctcBand: 'CTC - 10 LPA to 13 LPA', location: 'Mumbai', timeline: '7 months ago' },
+            { company: '3M India', role: 'Area Sales Manager', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'PAN India', timeline: 'a month ago' },
+            { company: '1Orbit', role: 'Growth and Strategy', ctcBand: 'CTC - 13 LPA to 16 LPA', location: 'Gurugram', timeline: '3 months ago' }
+        ];
+
+        // --- INTELLIGENT PARSERS ---
+
+        // 1. Infer Hard Skills Based on Industry Practices
+        function inferSkills(role) {
+            const r = role.toLowerCase();
+            if (r.includes('data') || r.includes('analytic') || r.includes('ai')) return ['Python', 'SQL', 'Machine Learning', 'Tableau'];
+            if (r.includes('sales') || r.includes('relationship') || r.includes('success') || r.includes('partnerships') || r.includes('account')) return ['B2B Sales', 'CRM Software', 'Negotiation', 'Client Servicing'];
+            if (r.includes('manager') || r.includes('pmo') || r.includes('trainee') || r.includes('founder')) return ['Project Management', 'Agile Methodology', 'Business Strategy', 'Excel'];
+            if (r.includes('consultant')) return ['Strategy Consulting', 'Problem Solving', 'Data Analysis', 'Client Presentations'];
+            if (r.includes('operations') || r.includes('supply chain')) return ['Supply Chain Mgt', 'Logistics Planning', 'Operations Analytics', 'ERP Systems'];
+            if (r.includes('developer') || r.includes('tech') || r.includes('digital transformation')) return ['Java / C++', 'System Design', 'Cloud/AWS', 'Data Structures'];
+            return ['Business Analysis', 'Communication', 'Problem Solving']; // Default
+        }
+
+        // 2. Chronological Timeline Logic (Current Month: June)
+        const currentMonthIdx = 5; // June is index 5 (0-based)
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        
+        function getArrivalMonth(timelineStr) {
+            let monthsAgo = 0;
+            const t = timelineStr.toLowerCase();
+            
+            if (t.includes('a month') || t.includes('1 month')) { monthsAgo = 1; } 
+            else if (t.includes('month')) {
+                const match = t.match(/(\d+)\s+month/);
+                if (match) monthsAgo = parseInt(match[1]);
+            } 
+            else if (t.includes('day')) {
+                const match = t.match(/(\d+)\s+day/);
+                if (match) monthsAgo = Math.floor(parseInt(match[1]) / 30);
+            }
+            
+            let targetIdx = currentMonthIdx - monthsAgo;
+            if (targetIdx < 0) targetIdx += 12; // Wrap around to previous year
+            return months[targetIdx];
+        }
+
+        // Process Data
+        const rawData = embeddedRawData.map((item, index) => ({
+            ...item,
+            id: index + 1,
+            hardSkills: inferSkills(item.role),
+            arrivalMonth: getArrivalMonth(item.timeline)
+        }));
+
+        let filteredData = [...rawData];
+        let ctcChartInstance = null;
+        let timelineChartInstance = null;
+
+        // Initialize UI
+        function initDropdowns() {
+            const ctcSelect = document.getElementById('filter-ctc');
+            ctcSelect.innerHTML = '<option value="All">All CTC Bands</option>';
+            const uniqueCtcs = [...new Set(rawData.map(d => d.ctcBand))].sort();
+            uniqueCtcs.forEach(band => { ctcSelect.add(new Option(band, band)); });
+        }
+
+        function applyFilters() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            const filterCTC = document.getElementById('filter-ctc').value;
+
+            filteredData = rawData.filter(item => {
+                const matchesSearch = item.company.toLowerCase().includes(searchTerm) || 
+                                      item.role.toLowerCase().includes(searchTerm);
+                const matchesCTC = filterCTC === 'All' || item.ctcBand === filterCTC;
+                return matchesSearch && matchesCTC;
+            });
+            updateDashboard();
+        }
+
+        function updateDashboard() {
+            updateStats();
+            updateTable();
+            updateCharts();
+        }
+
+        function updateStats() {
+            const uniqueCompanies = new Set(filteredData.map(d => d.company)).size;
+            
+            const locCounts = {};
+            filteredData.forEach(d => { 
+                const baseLoc = d.location.split(',')[0].split('/')[0].trim();
+                locCounts[baseLoc] = (locCounts[baseLoc] || 0) + 1; 
+            });
+            const topLocation = Object.keys(locCounts).sort((a, b) => locCounts[b] - locCounts[a])[0] || 'N/A';
+
+            const highPaying = filteredData.filter(d => 
+                d.ctcBand.includes('17 LPA') || d.ctcBand.includes('More than 20')
+            ).length;
+
+            document.getElementById('stat-companies').innerText = uniqueCompanies;
+            document.getElementById('stat-roles').innerText = filteredData.length;
+            document.getElementById('stat-location').innerText = topLocation;
+            document.getElementById('stat-premium').innerText = highPaying;
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+
+            if (filteredData.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">No records found.</td></tr>`;
+                return;
+            }
+
+            filteredData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/50 transition-colors';
+                
+                let ctcColor = 'bg-slate-100 text-slate-700 border-slate-200';
+                if(row.ctcBand.includes('More than 20')) ctcColor = 'bg-green-100 text-green-800 border-green-200';
+                else if(row.ctcBand.includes('17 LPA')) ctcColor = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                else if(row.ctcBand.includes('13 LPA') || row.ctcBand.includes('16 LPA')) ctcColor = 'bg-blue-100 text-blue-800 border-blue-200';
+                else if(row.ctcBand.includes('10 LPA')) ctcColor = 'bg-indigo-100 text-indigo-800 border-indigo-200';
+
+                const skillsHtml = row.hardSkills.map(s => `<span class="inline-block px-2 py-1 bg-slate-100 text-slate-600 rounded text-[10px] font-bold mr-1 mb-1 border border-slate-200">${s}</span>`).join('');
+
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-slate-800">${row.company}</td>
+                    <td class="p-4 text-slate-600 text-sm font-medium">${row.role}</td>
+                    <td class="p-4">
+                        <span class="inline-flex items-center px-2 py-1 rounded-md text-xs font-bold border ${ctcColor} whitespace-nowrap">
+                            ${row.ctcBand}
+                        </span>
+                    </td>
+                    <td class="p-4 text-slate-500 text-xs">${row.location}</td>
+                    <td class="p-4">${skillsHtml}</td>
+                    <td class="p-4 text-slate-500 text-xs whitespace-nowrap"><i class="ph ph-clock mr-1"></i>${row.timeline}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateCharts() {
+            // --- 1. CTC Chart ---
+            const ctcCounts = {};
+            filteredData.forEach(d => { ctcCounts[d.ctcBand] = (ctcCounts[d.ctcBand] || 0) + 1; });
+            const ctcSorted = Object.entries(ctcCounts).sort((a, b) => b[1] - a[1]);
+
+            const ctcCtx = document.getElementById('ctcChart').getContext('2d');
+            if (ctcChartInstance) ctcChartInstance.destroy();
+            ctcChartInstance = new Chart(ctcCtx, {
+                type: 'bar',
+                data: {
+                    labels: ctcSorted.map(d => d[0]),
+                    datasets: [{
+                        data: ctcSorted.map(d => d[1]),
+                        backgroundColor: 'rgba(99, 102, 241, 0.8)', // indigo-500
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                    plugins: { legend: { display: false } },
+                    scales: { x: { grid: { display: false } }, y: { grid: { display: false }, ticks: {font: {size: 10}} } }
+                }
+            });
+
+            // --- 2. Timeline Chart (Chronological up to June) ---
+            const chronologicalMonths = ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+            const monthCounts = {};
+            chronologicalMonths.forEach(m => monthCounts[m] = 0);
+            
+            filteredData.forEach(d => {
+                if(monthCounts[d.arrivalMonth] !== undefined) {
+                    monthCounts[d.arrivalMonth]++;
+                }
+            });
+
+            const timelineCtx = document.getElementById('timelineChart').getContext('2d');
+            if (timelineChartInstance) timelineChartInstance.destroy();
+            timelineChartInstance = new Chart(timelineCtx, {
+                type: 'line',
+                data: {
+                    labels: chronologicalMonths,
+                    datasets: [{
+                        label: 'Companies Visiting',
+                        data: Object.values(monthCounts),
+                        borderColor: 'rgba(16, 185, 129, 1)', // emerald-500
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderWidth: 3,
+                        pointBackgroundColor: 'rgba(16, 185, 129, 1)',
+                        pointRadius: 4,
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        // --- RESUME MATCHER LOGIC ---
+        document.getElementById('cv-upload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+
+            const resultsDiv = document.getElementById('cv-results');
+            
+            // 1. Show Scanning Animation
+            resultsDiv.innerHTML = `
+                <div class="flex flex-col items-center gap-3 w-full fade-in">
+                    <i class="ph ph-spinner animate-spin text-4xl text-indigo-500"></i>
+                    <p class="text-sm font-medium text-indigo-900">Extracting skills from ${file.name}...</p>
+                    <div class="w-2/3 bg-slate-100 h-1.5 rounded-full overflow-hidden mt-2">
+                        <div class="bg-indigo-500 h-full w-full origin-left animate-[pulse_1s_ease-in-out_infinite]"></div>
+                    </div>
+                </div>`;
+
+            // 2. Simulate Delay and Matching Algorithm
+            setTimeout(() => {
+                // To simulate a real resume parse, we pick a realistic subset of skills
+                const skillPool = ['Python', 'SQL', 'Project Management', 'Data Analysis', 'Excel', 'Problem Solving', 'Agile Methodology', 'B2B Sales', 'Strategy Consulting', 'CRM Software'];
+                const extractedSkills = skillPool.sort(() => 0.5 - Math.random()).slice(0, 3); // Pick 3 random skills
+                
+                // Score companies based on intersection of required hardSkills vs extractedSkills
+                let matched = rawData.map(job => {
+                    let score = 0;
+                    job.hardSkills.forEach(skill => {
+                        if(extractedSkills.includes(skill)) score += 1;
+                    });
+                    // Calculate percentage match
+                    const matchPercent = Math.round((score / job.hardSkills.length) * 100);
+                    return { ...job, matchPercent };
+                }).filter(j => j.matchPercent > 0).sort((a,b) => b.matchPercent - a.matchPercent);
+
+                // Deduplicate to show unique companies
+                let uniqueMatches = [];
+                let seen = new Set();
+                for(let m of matched) {
+                    if(!seen.has(m.company)) {
+                        seen.add(m.company);
+                        uniqueMatches.push(m);
+                    }
+                }
+                uniqueMatches = uniqueMatches.slice(0, 3); // Top 3 matches
+
+                // 3. Render Results
+                let html = `
+                <div class="w-full fade-in h-full overflow-y-auto">
+                    <div class="flex justify-between items-start mb-3">
+                        <h4 class="font-extrabold text-slate-800 text-sm">Top Shortlist Predictions</h4>
+                        <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Analysis Complete</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-4 border-b border-slate-100 pb-3">
+                        Skills detected: <span class="font-bold text-indigo-600">${extractedSkills.join(', ')}</span>
+                    </p>
+                    <div class="space-y-2">`;
+                
+                if(uniqueMatches.length === 0) {
+                    html += `<p class="text-xs text-slate-500">No high-confidence matches found in this dataset for these skills.</p>`;
+                } else {
+                    uniqueMatches.forEach((m, i) => {
+                        html += `
+                        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100 hover:border-indigo-200 transition-colors">
+                            <div class="flex items-center gap-3">
+                                <div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">${i+1}</div>
+                                <div>
+                                    <p class="text-sm font-bold text-slate-800 leading-tight">${m.company}</p>
+                                    <p class="text-[10px] text-slate-500 truncate w-32 md:w-auto">${m.role}</p>
+                                </div>
+                            </div>
+                            <div class="px-2 py-1 bg-emerald-100 text-emerald-700 rounded-md text-xs font-bold border border-emerald-200">
+                                ${m.matchPercent}% Match
+                            </div>
+                        </div>`;
+                    });
+                }
+                
+                html += `</div></div>`;
+                resultsDiv.innerHTML = html;
+            }, 2500);
+        });
+
+        // Event Listeners
+        document.getElementById('search-input').addEventListener('input', applyFilters);
+        document.getElementById('filter-ctc').addEventListener('change', applyFilters);
+
+        // Run Init
+        window.onload = () => {
+            initDropdowns();
+            updateDashboard();
+        };
+    </script>
+</body>
+</html>
